@@ -20,6 +20,13 @@ export const routes: Routes = [
         (m) => m.inventoryRoutes,
       ),
   },
-  // /suggestions wired in U9.
+  {
+    path: 'suggestions',
+    canActivate: [authGuard],
+    loadChildren: () =>
+      import('./features/suggestions/suggestions.routes').then(
+        (m) => m.suggestionsRoutes,
+      ),
+  },
   { path: '**', redirectTo: '/inventory' },
 ];
