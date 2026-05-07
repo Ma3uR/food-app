@@ -6,4 +6,9 @@ export const inventoryRoutes: Routes = [
     loadComponent: () =>
       import('./inventory-list.component').then((m) => m.InventoryListComponent),
   },
+  {
+    path: 'scan',
+    loadComponent: () =>
+      import('./barcode-scanner.component').then((m) => m.BarcodeScannerComponent),
+  },
 ];

@@ -96,14 +96,13 @@ import { AuthService } from '../../core/auth/auth.service';
       </ul>
     }
 
-    <button
-      type="button"
-      (click)="add()"
-      aria-label="Add item"
+    <a
+      routerLink="/inventory/scan"
+      aria-label="Scan barcode to add item"
       class="fixed bottom-24 right-4 z-20 rounded-full bg-slate-900 px-5 py-3 text-white shadow-lg"
     >
-      + Add
-    </button>
+      Scan
+    </a>
   `,
 })
 export class InventoryListComponent implements OnInit {
@@ -116,10 +115,6 @@ export class InventoryListComponent implements OnInit {
 
   ngOnInit(): void {
     void this.inventory.refresh();
-  }
-
-  add(): void {
-    this.openForm({});
   }
 
   edit(item: FridgeItem): void {
