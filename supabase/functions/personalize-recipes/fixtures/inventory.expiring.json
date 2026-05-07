@@ -1,0 +1,6 @@
+[
+  { "name": "tomato",     "expires_at": "2026-05-09" },
+  { "name": "basil",      "expires_at": "2026-05-09" },
+  { "name": "mozzarella", "expires_at": "2026-05-15" },
+  { "name": "pasta",      "expires_at": null         }
+]

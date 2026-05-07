@@ -1,0 +1,45 @@
+[
+  {
+    "id": 101,
+    "title": "Caprese Salad",
+    "image": "https://example.com/caprese.jpg",
+    "usedIngredientCount": 3,
+    "missedIngredientCount": 0,
+    "usedIngredients": [
+      { "id": 1, "name": "tomato",     "original": "2 tomatoes" },
+      { "id": 2, "name": "basil",      "original": "fresh basil" },
+      { "id": 3, "name": "mozzarella", "original": "200g mozzarella" }
+    ],
+    "missedIngredients": []
+  },
+  {
+    "id": 202,
+    "title": "Pasta Pomodoro",
+    "image": "https://example.com/pasta.jpg",
+    "usedIngredientCount": 2,
+    "missedIngredientCount": 1,
+    "usedIngredients": [
+      { "id": 1, "name": "tomato", "original": "3 tomatoes" },
+      { "id": 5, "name": "pasta",  "original": "200g spaghetti" }
+    ],
+    "missedIngredients": [
+      { "id": 6, "name": "garlic", "original": "2 cloves garlic" }
+    ]
+  },
+  {
+    "id": 303,
+    "title": "Margherita Pizza",
+    "image": "https://example.com/pizza.jpg",
+    "usedIngredientCount": 3,
+    "missedIngredientCount": 2,
+    "usedIngredients": [
+      { "id": 1, "name": "tomato",     "original": "tomato sauce" },
+      { "id": 2, "name": "basil",      "original": "fresh basil" },
+      { "id": 3, "name": "mozzarella", "original": "mozzarella" }
+    ],
+    "missedIngredients": [
+      { "id": 7, "name": "pizza dough", "original": "pizza dough" },
+      { "id": 8, "name": "olive oil",   "original": "olive oil" }
+    ]
+  }
+]
