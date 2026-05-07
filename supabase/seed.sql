@@ -1,0 +1,6 @@
+-- =====================================================================
+-- seed.sql
+-- v1 ships with no seed data. This file exists so `supabase db reset`
+-- has a stable target. Use `supabase/tests/` for fixtures used by RLS
+-- and Edge Function tests.
+-- =====================================================================
