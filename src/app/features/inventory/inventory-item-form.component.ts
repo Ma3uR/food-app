@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   inject,
   signal,
+  computed,
 } from '@angular/core';
 import {
   FormBuilder,
@@ -16,6 +17,10 @@ import {
   MatBottomSheetRef,
 } from '@angular/material/bottom-sheet';
 import { InventoryService, FridgeItem } from './inventory.service';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { InputFieldComponent } from '../../shared/ui/input-field.component';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { IconComponent } from '../../shared/ui/icon.component';
 
 interface ItemForm {
   name: FormControl<string>;
@@ -29,84 +34,126 @@ export interface InventoryItemFormData {
   existingId?: string;
 }
 
+type FormMode = 'edit' | 'prefilled' | 'manual';
+
 @Component({
   selector: 'app-inventory-item-form',
-  imports: [ReactiveFormsModule],
+  imports: [
+    ReactiveFormsModule,
+    ButtonComponent,
+    InputFieldComponent,
+    BadgeComponent,
+    IconComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <form
-      [formGroup]="form"
-      (ngSubmit)="submit()"
-      class="flex flex-col gap-4 p-6"
-      novalidate
-    >
-      <h2 class="text-lg font-semibold text-slate-900">
-        {{ data.existingId ? 'Edit item' : 'Add to fridge' }}
-      </h2>
-
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="font-medium text-slate-700">Name</span>
-        <input
-          type="text"
-          formControlName="name"
-          class="rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-900"
-          required
-        />
-      </label>
-
-      <div class="grid grid-cols-2 gap-3">
-        <label class="flex flex-col gap-1 text-sm">
-          <span class="font-medium text-slate-700">Quantity</span>
-          <input
-            type="number"
-            formControlName="quantity"
-            min="0"
-            step="0.5"
-            class="rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-900"
-          />
-        </label>
-
-        <label class="flex flex-col gap-1 text-sm">
-          <span class="font-medium text-slate-700">Unit</span>
-          <input
-            type="text"
-            formControlName="unit"
-            placeholder="e.g. kg, pcs"
-            class="rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-900"
-          />
-        </label>
+    <div class="flex flex-col bg-surface text-ink">
+      <!-- grabber -->
+      <div class="flex justify-center py-2">
+        <div class="w-10 h-1 rounded-full bg-hairline-strong" aria-hidden="true"></div>
       </div>
 
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="font-medium text-slate-700">Expires</span>
-        <input
+      <form
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        class="flex flex-col gap-4 px-5 pt-2 pb-6"
+        novalidate
+      >
+        <div class="flex items-baseline justify-between">
+          <h2 class="m-0 text-[20px] font-bold text-ink tracking-tight">
+            {{ mode() === 'edit' ? 'Edit item' : 'Add to fridge' }}
+          </h2>
+          @switch (mode()) {
+            @case ('prefilled') {
+              <app-badge tone="success" size="sm" leading="check">From scan</app-badge>
+            }
+            @case ('manual') {
+              <app-badge tone="neutral" size="sm">Manual</app-badge>
+            }
+          }
+        </div>
+
+        @if (mode() === 'prefilled') {
+          <p class="m-0 text-[13px] text-ink-muted">
+            Prefilled from OpenFoodFacts. Adjust anything below.
+          </p>
+        } @else if (mode() === 'manual' && barcodeText()) {
+          <p class="m-0 text-[13px] text-ink-muted">
+            We didn't find this barcode. Fill in the details.
+          </p>
+        }
+
+        @if (barcodeText()) {
+          <div
+            class="flex items-center gap-3 p-3 rounded-lg bg-bg border border-hairline"
+          >
+            @if (data.prefill?.image_url) {
+              <img
+                [src]="data.prefill!.image_url!"
+                alt=""
+                class="w-14 h-14 rounded-md object-cover bg-surface-alt shrink-0"
+              />
+            } @else {
+              <div
+                class="w-14 h-14 rounded-md bg-surface-alt flex items-center justify-center text-ink-subtle shrink-0"
+                aria-hidden="true"
+              >
+                <app-icon name="gallery" [size]="20" />
+              </div>
+            }
+            <div class="min-w-0">
+              <div
+                class="text-[11px] font-semibold text-ink-subtle uppercase tracking-[0.08em]"
+              >
+                Barcode
+              </div>
+              <div class="font-mono text-[13px] text-ink mt-0.5">
+                {{ barcodeText() }}
+              </div>
+            </div>
+          </div>
+        }
+
+        <app-input-field label="Name" placeholder="e.g. Whole milk" formControlName="name" />
+
+        <div class="grid grid-cols-[1fr_120px] gap-2.5">
+          <app-input-field
+            label="Quantity"
+            type="number"
+            inputmode="decimal"
+            formControlName="quantity"
+          />
+          <app-input-field label="Unit" placeholder="kg, pcs" formControlName="unit" />
+        </div>
+
+        <app-input-field
+          label="Expires"
           type="date"
           formControlName="expires_at"
-          class="rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-900"
         />
-      </label>
 
-      @if (errorMessage()) {
-        <p class="text-sm text-red-600" role="alert">{{ errorMessage() }}</p>
-      }
+        @if (errorMessage()) {
+          <p class="m-0 text-[13px] text-urgent" role="alert">
+            {{ errorMessage() }}
+          </p>
+        }
 
-      <div class="mt-2 flex gap-3">
-        <button
-          type="button"
-          (click)="cancel()"
-          class="flex-1 rounded-md border border-slate-300 px-4 py-2 font-medium text-slate-900"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          [disabled]="form.invalid || pending()"
-          class="flex-1 rounded-md bg-slate-900 px-4 py-2 font-medium text-white disabled:bg-slate-400"
-        >
-          {{ pending() ? 'Saving…' : 'Save' }}
-        </button>
-      </div>
-    </form>
+        <div class="flex gap-2.5 mt-3">
+          <app-button variant="secondary" full="true" size="lg" (click)="cancel()">
+            Cancel
+          </app-button>
+          <app-button
+            variant="primary"
+            full="true"
+            size="lg"
+            type="submit"
+            [disabled]="form.invalid || pending()"
+          >
+            {{ pending() ? 'Saving…' : 'Save' }}
+          </app-button>
+        </div>
+      </form>
+    </div>
   `,
 })
 export class InventoryItemFormComponent {
@@ -121,6 +168,16 @@ export class InventoryItemFormComponent {
 
   readonly data = inject<InventoryItemFormData>(MAT_BOTTOM_SHEET_DATA);
   readonly form: FormGroup<ItemForm>;
+
+  protected readonly mode = computed<FormMode>(() => {
+    if (this.data.existingId) return 'edit';
+    const hasName = !!this.data.prefill?.name;
+    return hasName ? 'prefilled' : 'manual';
+  });
+
+  protected readonly barcodeText = computed(
+    () => this.data.prefill?.barcode ?? null,
+  );
 
   constructor() {
     const prefill = this.data.prefill ?? {};
@@ -154,7 +211,7 @@ export class InventoryItemFormComponent {
         ? { image_url: this.data.prefill.image_url }
         : {}),
       name: value.name.trim(),
-      quantity: value.quantity,
+      quantity: Number(value.quantity),
       unit: value.unit.trim() || null,
       expires_at: value.expires_at || null,
     };
