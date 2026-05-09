@@ -10,7 +10,7 @@ import { filter, map } from 'rxjs/operators';
 import { NavBarComponent } from './features/shell/nav-bar.component';
 import { AuthService } from './core/auth/auth.service';
 
-const AUTH_PATH_PREFIXES = ['/login', '/signup'];
+const NAV_HIDDEN_PREFIXES = ['/login', '/signup', '/inventory/scan'];
 
 @Component({
   selector: 'app-root',
@@ -34,6 +34,6 @@ export class App {
   protected readonly showNav = computed(() => {
     if (!this.auth.isAuthenticated()) return false;
     const url = this.currentUrl();
-    return !AUTH_PATH_PREFIXES.some((prefix) => url.startsWith(prefix));
+    return !NAV_HIDDEN_PREFIXES.some((prefix) => url.startsWith(prefix));
   });
 }
