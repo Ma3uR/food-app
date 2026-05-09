@@ -14,6 +14,9 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { environment } from '../../../environments/environment';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { InputFieldComponent } from '../../shared/ui/input-field.component';
+import { IconComponent } from '../../shared/ui/icon.component';
 
 interface LoginForm {
   email: FormControl<string>;
@@ -22,68 +25,102 @@ interface LoginForm {
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    ButtonComponent,
+    InputFieldComponent,
+    IconComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <form
-      [formGroup]="form"
-      (ngSubmit)="submit()"
-      class="flex flex-col gap-4"
-      novalidate
-    >
-      <h2 class="text-xl font-semibold text-slate-900">Log in</h2>
-
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="font-medium text-slate-700">Email</span>
-        <input
-          type="email"
-          formControlName="email"
-          autocomplete="email"
-          class="rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-900"
-          required
-        />
-      </label>
-
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="font-medium text-slate-700">Password</span>
-        <input
-          type="password"
-          formControlName="password"
-          autocomplete="current-password"
-          class="rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-900"
-          required
-        />
-      </label>
+    <section class="flex flex-col gap-7 mt-2 flex-1">
+      <div>
+        <h1 class="m-0 text-[32px] font-bold text-ink tracking-tight leading-tight">
+          Welcome back.
+        </h1>
+        <p class="m-0 mt-2 text-body text-ink-muted leading-relaxed">
+          Track your fridge. Cook from what you have.
+        </p>
+      </div>
 
       @if (errorMessage()) {
-        <p class="text-sm text-red-600" role="alert">{{ errorMessage() }}</p>
+        <div
+          role="alert"
+          class="flex items-start gap-2.5 px-4 py-3 rounded-md bg-urgent-soft border border-[#FECACA] text-error text-[13px] leading-snug"
+        >
+          <app-icon name="alert" [size]="18" />
+          <div>
+            <strong class="font-semibold">Couldn't sign in.</strong>
+            <br />
+            {{ errorMessage() }}
+          </div>
+        </div>
       }
 
-      <button
-        type="submit"
-        [disabled]="form.invalid || pending()"
-        class="rounded-md bg-slate-900 px-4 py-2 font-medium text-white disabled:bg-slate-400"
-      >
-        {{ pending() ? 'Logging in…' : 'Log in' }}
-      </button>
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4" novalidate>
+        <app-input-field
+          label="Email"
+          type="email"
+          placeholder="you@example.com"
+          autocomplete="email"
+          formControlName="email"
+        />
+        <app-input-field
+          label="Password"
+          type="password"
+          placeholder="At least 8 characters"
+          autocomplete="current-password"
+          formControlName="password"
+        />
+
+        <app-button
+          variant="primary"
+          full="true"
+          size="lg"
+          type="submit"
+          [disabled]="form.invalid || pending()"
+        >
+          @if (pending()) {
+            <span class="inline-flex items-center gap-2">
+              <span
+                class="w-4 h-4 rounded-full border-2 border-white/40 border-t-white"
+                style="animation: spin 0.8s linear infinite"
+                aria-hidden="true"
+              ></span>
+              Signing in…
+            </span>
+          } @else {
+            Log in
+          }
+        </app-button>
+      </form>
 
       @if (googleEnabled) {
-        <button
-          type="button"
+        <div class="flex items-center gap-3">
+          <div class="flex-1 h-px bg-hairline"></div>
+          <div class="text-[12px] font-medium text-ink-subtle">OR</div>
+          <div class="flex-1 h-px bg-hairline"></div>
+        </div>
+
+        <app-button
+          variant="secondary"
+          full="true"
+          size="lg"
+          leading="google"
           (click)="loginWithGoogle()"
-          class="rounded-md border border-slate-300 px-4 py-2 font-medium text-slate-900"
         >
           Continue with Google
-        </button>
+        </app-button>
       }
 
-      <p class="text-center text-sm text-slate-600">
-        New here?
-        <a routerLink="/signup" class="font-medium text-slate-900 underline"
-          >Create an account</a
-        >
+      <p class="mt-auto pt-6 text-center text-caption text-ink-muted">
+        New to food-app?
+        <a routerLink="/signup" class="font-semibold text-accent-deep hover:underline">
+          Create an account
+        </a>
       </p>
-    </form>
+    </section>
   `,
 })
 export class LoginComponent {
