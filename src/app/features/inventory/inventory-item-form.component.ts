@@ -32,6 +32,13 @@ interface ItemForm {
 export interface InventoryItemFormData {
   prefill?: Partial<FridgeItem>;
   existingId?: string;
+  /**
+   * True when the prefill came from a successful OpenFoodFacts lookup
+   * (status=1). When undefined, falls back to legacy behavior — treat
+   * the form as `prefilled` if a name string is present, `manual`
+   * otherwise. This keeps callers that don't pass `found` working.
+   */
+  found?: boolean;
 }
 
 type FormMode = 'edit' | 'prefilled' | 'manual';
@@ -73,14 +80,8 @@ type FormMode = 'edit' | 'prefilled' | 'manual';
           }
         </div>
 
-        @if (mode() === 'prefilled') {
-          <p class="m-0 text-[13px] text-ink-muted">
-            Prefilled from OpenFoodFacts. Adjust anything below.
-          </p>
-        } @else if (mode() === 'manual' && barcodeText()) {
-          <p class="m-0 text-[13px] text-ink-muted">
-            We didn't find this barcode. Fill in the details.
-          </p>
+        @if (helperCopy()) {
+          <p class="m-0 text-[13px] text-ink-muted">{{ helperCopy() }}</p>
         }
 
         @if (barcodeText()) {
@@ -171,13 +172,29 @@ export class InventoryItemFormComponent {
 
   protected readonly mode = computed<FormMode>(() => {
     if (this.data.existingId) return 'edit';
-    const hasName = !!this.data.prefill?.name;
-    return hasName ? 'prefilled' : 'manual';
+    if (this.data.found === true) return 'prefilled';
+    if (this.data.found === false) return 'manual';
+    // Legacy callers that didn't set `found` — fall back to name presence.
+    return this.data.prefill?.name ? 'prefilled' : 'manual';
   });
 
   protected readonly barcodeText = computed(
     () => this.data.prefill?.barcode ?? null,
   );
+
+  protected readonly helperCopy = computed<string | null>(() => {
+    const m = this.mode();
+    if (m === 'edit') return null;
+    if (m === 'prefilled') {
+      return this.data.prefill?.name
+        ? 'Prefilled from OpenFoodFacts. Adjust anything below.'
+        : 'OpenFoodFacts found this product but no name. Add one before saving.';
+    }
+    // manual
+    return this.data.prefill?.barcode
+      ? "We didn't find this barcode. Fill in the details."
+      : null;
+  });
 
   constructor() {
     const prefill = this.data.prefill ?? {};

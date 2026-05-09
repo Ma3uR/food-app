@@ -357,6 +357,7 @@ export class BarcodeScannerComponent implements AfterViewInit, OnDestroy {
     this.mediaStream?.getTracks().forEach((t) => t.stop());
 
     const data: InventoryItemFormData = {
+      found: lookup.found,
       prefill: {
         name: lookup.name ?? '',
         barcode: lookup.barcode,
