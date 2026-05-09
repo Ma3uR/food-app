@@ -63,3 +63,6 @@ Thumbs.db
 # Excalidraw artifacts
 excalidraw.log
 
+# Design source package — local reference only, not shipped
+/design components/
+
