@@ -3,12 +3,12 @@ import {
   ChangeDetectionStrategy,
   inject,
   OnInit,
+  computed,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { InventoryService, FridgeItem } from './inventory.service';
 import { ExpiringSoonPipe } from '../../shared/pipes/expiring-soon.pipe';
 import {
@@ -17,92 +17,151 @@ import {
 } from './inventory-item-form.component';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
 import { AuthService } from '../../core/auth/auth.service';
+import { AppBarComponent } from '../shell/app-bar.component';
+import { IconBtnComponent } from '../shell/icon-btn.component';
+import { FabComponent } from '../shell/fab.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { IconComponent } from '../../shared/ui/icon.component';
+import { ItemCardComponent } from '../../shared/ui/item-card.component';
+import { SectionLabelComponent } from '../../shared/ui/section-label.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 
 @Component({
   selector: 'app-inventory-list',
-  imports: [DatePipe, ExpiringSoonPipe, RouterLink],
+  imports: [
+    AppBarComponent,
+    IconBtnComponent,
+    FabComponent,
+    ButtonComponent,
+    IconComponent,
+    ItemCardComponent,
+    SectionLabelComponent,
+    SkeletonComponent,
+    EmptyStateComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="flex items-center justify-between px-4 py-3">
-      <h1 class="text-2xl font-semibold text-slate-900">Fridge</h1>
-      <button
-        type="button"
-        (click)="logout()"
-        class="text-sm font-medium text-slate-600"
-      >
-        Sign out
-      </button>
-    </header>
-
-    @if (inventory.loading() && inventory.items().length === 0) {
-      <p class="px-4 py-8 text-center text-sm text-slate-500">Loading…</p>
-    } @else if (inventory.items().length === 0) {
-      <div class="flex flex-col items-center gap-3 px-4 py-12 text-center">
-        <p class="text-base text-slate-700">Your fridge is empty.</p>
-        <a
-          routerLink="/inventory/scan"
-          class="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+    <app-app-bar [title]="'Fridge'" [subtitle]="subtitleText()">
+      <ng-container slot="trailing">
+        <app-icon-btn name="search" ariaLabel="Search" />
+        <button
+          type="button"
+          (click)="logout()"
+          aria-label="Sign out"
+          class="w-11 h-11 inline-flex items-center justify-center rounded-md text-ink bg-transparent border-0 cursor-pointer hover:bg-surface-alt"
         >
-          Scan a barcode
-        </a>
-      </div>
-    } @else {
-      <ul class="flex flex-col divide-y divide-slate-200 px-4">
-        @for (item of inventory.items(); track item.id) {
-          @let urgency = item.expires_at | expiringSoon;
-          <li class="flex items-center gap-3 py-3" data-testid="fridge-item">
-            <div class="flex-1">
-              <div class="flex items-center gap-2">
-                <span class="font-medium text-slate-900">{{ item.name }}</span>
-                @if (urgency !== 'ok') {
-                  <span
-                    class="rounded-full px-2 py-0.5 text-xs font-medium"
-                    [class.bg-urgent]="urgency === 'urgent'"
-                    [class.bg-soon]="urgency === 'soon'"
-                    [class.text-white]="urgency === 'urgent'"
-                    [class.text-slate-900]="urgency === 'soon'"
+          <app-icon name="logout" [size]="22" [stroke]="2" />
+        </button>
+      </ng-container>
+    </app-app-bar>
+
+    <div class="flex-1 overflow-auto pb-28">
+      @if (inventory.loading() && inventory.items().length === 0) {
+        <div class="px-4 pt-5 pb-4 flex flex-col gap-2.5">
+          <app-skeleton width="92px" height="11px" />
+          @for (i of [0, 1, 2, 3, 4]; track i) {
+            <div
+              class="flex items-center gap-3 p-3 bg-surface rounded-lg border border-hairline"
+            >
+              <app-skeleton width="56px" height="56px" rounded="md" />
+              <div class="flex-1 flex flex-col gap-1.5">
+                <app-skeleton width="60%" height="14px" />
+                <app-skeleton width="40%" height="11px" />
+              </div>
+              <app-skeleton width="56px" height="20px" rounded="pill" />
+            </div>
+          }
+        </div>
+      } @else if (inventory.errored() && inventory.items().length > 0) {
+        <div class="px-4 pt-6 flex flex-col gap-4">
+          <div
+            class="p-4 rounded-lg bg-surface border border-[#FECACA] flex flex-col gap-3"
+            role="alert"
+          >
+            <div class="flex items-start gap-2.5">
+              <div
+                class="w-9 h-9 rounded-md bg-urgent-soft text-urgent flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <app-icon name="wifi" [size]="20" />
+              </div>
+              <div class="flex-1">
+                <div class="text-[15px] font-semibold text-ink tracking-tight">
+                  Couldn't reach your fridge
+                </div>
+                <div class="mt-1 text-[13px] text-ink-muted leading-snug">
+                  Showing your last cached list. We'll try again automatically.
+                </div>
+              </div>
+            </div>
+            <app-button variant="secondary" size="sm" leading="refresh" (click)="refresh()">
+              Retry now
+            </app-button>
+          </div>
+          <div class="opacity-55 flex flex-col gap-2">
+            <app-section-label [count]="useSoon().length">Cached · Use soon</app-section-label>
+            @for (item of useSoon(); track item.id) {
+              <app-item-card [item]="item" />
+            }
+          </div>
+        </div>
+      } @else if (inventory.items().length === 0) {
+        <app-empty-state
+          icon="fridge"
+          title="Your fridge is empty."
+          copy="Scan a barcode to add your first item. We'll track expiration dates so nothing slips by."
+        >
+          <app-button
+            variant="primary"
+            size="lg"
+            leading="scan"
+            (click)="scan()"
+          >
+            Scan a barcode
+          </app-button>
+        </app-empty-state>
+      } @else {
+        <div class="px-4 pt-5 flex flex-col gap-6">
+          @if (useSoon().length > 0) {
+            <section class="flex flex-col gap-2.5">
+              <app-section-label [count]="useSoon().length">Use soon</app-section-label>
+              <div class="flex flex-col gap-2">
+                @for (item of useSoon(); track item.id) {
+                  <button
+                    type="button"
+                    class="w-full text-left bg-transparent border-0 p-0 cursor-pointer"
+                    (click)="edit(item)"
                   >
-                    {{ urgency === 'urgent' ? 'Urgent' : 'Soon' }}
-                  </span>
+                    <app-item-card [item]="item" />
+                  </button>
                 }
               </div>
-              <p class="text-sm text-slate-600">
-                {{ item.quantity }}{{ item.unit ? ' ' + item.unit : '' }}
-                @if (item.expires_at) {
-                  · expires {{ item.expires_at | date: 'MMM d' }}
+            </section>
+          }
+          @if (pantry().length > 0) {
+            <section class="flex flex-col gap-2.5">
+              <app-section-label [count]="pantry().length">Pantry</app-section-label>
+              <div class="flex flex-col gap-2">
+                @for (item of pantry(); track item.id) {
+                  <button
+                    type="button"
+                    class="w-full text-left bg-transparent border-0 p-0 cursor-pointer"
+                    (click)="edit(item)"
+                  >
+                    <app-item-card [item]="item" />
+                  </button>
                 }
-              </p>
-            </div>
-            <div class="flex gap-2">
-              <button
-                type="button"
-                (click)="edit(item)"
-                aria-label="Edit item"
-                class="text-sm font-medium text-slate-700"
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                (click)="confirmRemove(item)"
-                aria-label="Remove item"
-                class="text-sm font-medium text-red-600"
-              >
-                Remove
-              </button>
-            </div>
-          </li>
-        }
-      </ul>
-    }
+              </div>
+            </section>
+          }
+        </div>
+      }
+    </div>
 
-    <a
-      routerLink="/inventory/scan"
-      aria-label="Scan barcode to add item"
-      class="fixed bottom-24 right-4 z-20 rounded-full bg-slate-900 px-5 py-3 text-white shadow-lg"
-    >
-      Scan
-    </a>
+    @if (!isInitialEmpty()) {
+      <app-fab icon="scan" label="Scan" link="/inventory/scan" ariaLabel="Scan barcode" />
+    }
   `,
 })
 export class InventoryListComponent implements OnInit {
@@ -112,19 +171,42 @@ export class InventoryListComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  private readonly pipe = new ExpiringSoonPipe();
+
+  protected readonly useSoon = computed(() =>
+    this.inventory.items().filter((it) => this.pipe.transform(it.expires_at) !== 'ok'),
+  );
+  protected readonly pantry = computed(() =>
+    this.inventory.items().filter((it) => this.pipe.transform(it.expires_at) === 'ok'),
+  );
+
+  protected readonly subtitleText = computed(() => {
+    const total = this.inventory.items().length;
+    const expiring = this.useSoon().length;
+    if (total === 0) return null;
+    return `${total} item${total === 1 ? '' : 's'} · ${expiring} expiring soon`;
+  });
+
+  protected readonly isInitialEmpty = computed(
+    () => !this.inventory.loading() && this.inventory.items().length === 0,
+  );
 
   ngOnInit(): void {
     void this.inventory.refresh();
   }
 
-  edit(item: FridgeItem): void {
-    this.openForm({ existingId: item.id, prefill: item });
+  scan(): void {
+    void this.router.navigateByUrl('/inventory/scan');
   }
 
-  private openForm(data: InventoryItemFormData): void {
+  refresh(): void {
+    void this.inventory.refresh();
+  }
+
+  edit(item: FridgeItem): void {
     const ref = this.bottomSheet.open(InventoryItemFormComponent, {
-      data,
-      panelClass: 'max-w-md',
+      data: { existingId: item.id, prefill: item } satisfies InventoryItemFormData,
+      panelClass: 'food-bottom-sheet',
     });
     ref.afterDismissed().subscribe((result: FridgeItem | null) => {
       if (!result) return;
@@ -134,9 +216,10 @@ export class InventoryListComponent implements OnInit {
 
   confirmRemove(item: FridgeItem): void {
     const ref = this.dialog.open(ConfirmDialogComponent, {
+      panelClass: 'food-dialog',
       data: {
-        title: 'Remove item',
-        message: `Remove "${item.name}" from your fridge?`,
+        title: `Remove "${item.name}"?`,
+        message: `This won't affect your purchase history. You can re-scan it any time.`,
         confirmLabel: 'Remove',
       },
     });
