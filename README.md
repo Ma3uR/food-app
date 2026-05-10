@@ -1,12 +1,12 @@
 # food-app
 
-Angular PWA + Supabase backend for tracking what's in your fridge and getting AI-personalized recipe suggestions from a hybrid Spoonacular + Anthropic Claude pipeline.
+Angular PWA + Supabase backend for tracking what's in your fridge and getting AI-personalized recipe suggestions from a hybrid Spoonacular + OpenAI pipeline.
 
 ## Stack
 
 - **Frontend:** Angular 21 (standalone + signals), Tailwind CSS, Angular Material, PWA service worker
 - **Backend:** Supabase (Postgres + Auth + Edge Functions)
-- **External services:** Spoonacular (recipe candidates), Anthropic Claude (personalization), OpenFoodFacts (barcode → product)
+- **External services:** Spoonacular (recipe candidates), OpenAI gpt-4o-mini (personalization), OpenFoodFacts (barcode → product)
 - **Tooling:** pnpm, ESLint flat config, Prettier, Vitest, Playwright
 
 ## Quickstart
@@ -31,11 +31,11 @@ This writes `src/app/core/supabase/database.types.ts` (committed). The Angular c
 
 ### Edge Function secrets
 
-Spoonacular and Anthropic API keys must live in Supabase, not in the browser bundle:
+Spoonacular and OpenAI API keys must live in Supabase, not in the browser bundle:
 
 ```bash
 supabase secrets set SPOONACULAR_API_KEY=xxx
-supabase secrets set ANTHROPIC_API_KEY=xxx
+supabase secrets set OPENAI_API_KEY=xxx
 ```
 
 ## Scripts

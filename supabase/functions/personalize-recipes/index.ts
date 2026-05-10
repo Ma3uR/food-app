@@ -1,8 +1,8 @@
 // =====================================================================
 // personalize-recipes
 // Edge Function that takes a list of Spoonacular candidates plus the
-// user's inventory and returns the candidates re-ranked by Anthropic
-// Claude, biased toward expiring-soon items.
+// user's inventory and returns the candidates re-ranked by an OpenAI
+// model, biased toward expiring-soon items.
 //
 // Request:  POST { candidates: SpoonacularCandidate[], inventory: InventoryItem[] }
 // Auth:     Authorization: Bearer <Supabase JWT>
@@ -41,7 +41,7 @@ export interface RankedCandidate extends SpoonacularCandidate {
 }
 
 export interface Deps {
-  callClaude: (
+  callModel: (
     inventory: InventoryItem[],
     candidates: SpoonacularCandidate[],
   ) => Promise<RankedRecipe[] | { error: 'transient' | 'fatal' | 'malformed' }>;
@@ -85,15 +85,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const candidates = Array.isArray(body.candidates)
     ? (body.candidates as SpoonacularCandidate[])
     : [];
-  const inventory = Array.isArray(body.inventory)
-    ? (body.inventory as InventoryItem[])
-    : [];
+  const inventory = Array.isArray(body.inventory) ? (body.inventory as InventoryItem[]) : [];
 
   if (candidates.length === 0) {
     return jsonResponse([]);
   }
 
-  const result = await deps.callClaude(inventory, candidates);
+  const result = await deps.callModel(inventory, candidates);
 
   if (Array.isArray(result)) {
     const ranked = mergeRanking(candidates, result);
@@ -125,7 +123,7 @@ function mergeRanking(
     seen.add(c.id);
     ordered.push({ ...c, score: r.score, reasoning: r.reasoning });
   }
-  // Append any candidates Claude omitted with score=null so the user
+  // Append any candidates the model omitted with score=null so the user
   // never loses a result simply because the model under-ranked it.
   for (const c of candidates) {
     if (!seen.has(c.id)) {
@@ -147,31 +145,34 @@ function fallbackRanking(candidates: SpoonacularCandidate[]): RankedCandidate[] 
 }
 
 // ---------------------------------------------------------------------
-// Anthropic call
+// OpenAI call
 // ---------------------------------------------------------------------
 
 const RANK_TOOL = {
-  name: 'rank_recipes',
-  description:
-    'Rank the given candidate recipes for this user, biased toward recipes ' +
-    'that use ingredients expiring soonest.',
-  input_schema: {
-    type: 'object',
-    properties: {
-      ranked: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            recipe_id: { type: 'integer' },
-            score: { type: 'number', minimum: 0, maximum: 1 },
-            reasoning: { type: 'string' },
+  type: 'function' as const,
+  function: {
+    name: 'rank_recipes',
+    description:
+      'Rank the given candidate recipes for this user, biased toward recipes ' +
+      'that use ingredients expiring soonest.',
+    parameters: {
+      type: 'object',
+      properties: {
+        ranked: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              recipe_id: { type: 'integer' },
+              score: { type: 'number', minimum: 0, maximum: 1 },
+              reasoning: { type: 'string' },
+            },
+            required: ['recipe_id', 'score', 'reasoning'],
           },
-          required: ['recipe_id', 'score', 'reasoning'],
         },
       },
+      required: ['ranked'],
     },
-    required: ['ranked'],
   },
 };
 
@@ -181,20 +182,24 @@ const SYSTEM_PROMPT =
   'items expiring within the next 3 days. Score each candidate 0..1, where 1 ' +
   'is the strongest match. Return your ranking by calling the rank_recipes tool.';
 
-interface AnthropicMessage {
-  role: 'assistant';
-  content: Array<
-    | { type: 'text'; text: string }
-    | { type: 'tool_use'; name: string; input: unknown }
-  >;
+interface OpenAIToolCall {
+  id?: string;
+  type: 'function';
+  function: { name: string; arguments: string };
 }
 
-interface AnthropicResponse {
-  content: AnthropicMessage['content'];
-  stop_reason?: string;
+interface OpenAIResponse {
+  choices?: Array<{
+    message?: {
+      role?: string;
+      content?: string | null;
+      tool_calls?: OpenAIToolCall[];
+    };
+    finish_reason?: string;
+  }>;
 }
 
-async function callClaudeReal(
+async function callOpenAIReal(
   inventory: InventoryItem[],
   candidates: SpoonacularCandidate[],
   apiKey: string,
@@ -212,20 +217,21 @@ async function callClaudeReal(
 
   let response: Response;
   try {
-    response = await fetch('https://api.anthropic.com/v1/messages', {
+    response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'content-type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         model,
         max_tokens: 2048,
-        system: SYSTEM_PROMPT,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: JSON.stringify(userPayload) },
+        ],
         tools: [RANK_TOOL],
-        tool_choice: { type: 'tool', name: 'rank_recipes' },
-        messages: [{ role: 'user', content: JSON.stringify(userPayload) }],
+        tool_choice: { type: 'function', function: { name: 'rank_recipes' } },
       }),
     });
   } catch {
@@ -237,16 +243,22 @@ async function callClaudeReal(
   }
   if (!response.ok) return { error: 'fatal' };
 
-  let body: AnthropicResponse;
+  let body: OpenAIResponse;
   try {
-    body = (await response.json()) as AnthropicResponse;
+    body = (await response.json()) as OpenAIResponse;
   } catch {
     return { error: 'malformed' };
   }
 
-  const toolUse = body.content?.find((c) => c.type === 'tool_use');
-  if (!toolUse || toolUse.type !== 'tool_use') return { error: 'malformed' };
-  const input = toolUse.input as { ranked?: unknown };
+  const toolCall = body.choices?.[0]?.message?.tool_calls?.[0];
+  if (!toolCall || toolCall.type !== 'function') return { error: 'malformed' };
+
+  let input: { ranked?: unknown };
+  try {
+    input = JSON.parse(toolCall.function.arguments) as { ranked?: unknown };
+  } catch {
+    return { error: 'malformed' };
+  }
   if (!Array.isArray(input.ranked)) return { error: 'malformed' };
 
   const ranked: RankedRecipe[] = [];
@@ -272,13 +284,13 @@ async function callClaudeReal(
 if (import.meta.main) {
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const anthropicKey = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
-  const model = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-sonnet-4-6';
+  const openAIKey = Deno.env.get('OPENAI_API_KEY') ?? '';
+  const model = Deno.env.get('OPENAI_MODEL') ?? 'gpt-4o-mini';
 
   const admin = createClient(supabaseUrl, serviceKey);
 
   const deps: Deps = {
-    callClaude: (inv, cands) => callClaudeReal(inv, cands, anthropicKey, model),
+    callModel: (inv, cands) => callOpenAIReal(inv, cands, openAIKey, model),
     async logSuggestion(userId, inventory, ranked, fallback) {
       await admin.from('suggestions_log').insert({
         user_id: userId,
