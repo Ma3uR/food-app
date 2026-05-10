@@ -13,8 +13,7 @@ const candidatesFixture = JSON.parse(
   await Deno.readTextFile(new URL('./fixtures/candidates.json', import.meta.url)),
 );
 
-const JWT_USER_1 =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEifQ.x';
+const JWT_USER_1 = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEifQ.x';
 
 function authedRequest(body: unknown): Request {
   return new Request('https://example.test/', {
@@ -36,7 +35,7 @@ interface LoggedCall {
 function makeDeps(over: Partial<Deps> = {}): { deps: Deps; logged: LoggedCall[] } {
   const logged: LoggedCall[] = [];
   const deps: Deps = {
-    callClaude: () =>
+    callModel: () =>
       Promise.resolve([
         { recipe_id: 101, score: 0.95, reasoning: 'uses two expiring items' },
         { recipe_id: 202, score: 0.6, reasoning: 'uses one expiring item' },
@@ -51,7 +50,7 @@ function makeDeps(over: Partial<Deps> = {}): { deps: Deps; logged: LoggedCall[] 
   return { deps, logged };
 }
 
-Deno.test('happy path: ranks by Claude output, logs suggestion (fallback=false)', async () => {
+Deno.test('happy path: ranks by model output, logs suggestion (fallback=false)', async () => {
   const { deps, logged } = makeDeps();
   const res = await handle(
     authedRequest({ candidates: candidatesFixture, inventory: inventoryFixture }),
@@ -67,10 +66,9 @@ Deno.test('happy path: ranks by Claude output, logs suggestion (fallback=false)'
   assertEquals(logged[0].userId, 'user-1');
 });
 
-Deno.test('appends candidates Claude omitted with score=null', async () => {
+Deno.test('appends candidates model omitted with score=null', async () => {
   const { deps } = makeDeps({
-    callClaude: () =>
-      Promise.resolve([{ recipe_id: 101, score: 0.9, reasoning: 'top' }]),
+    callModel: () => Promise.resolve([{ recipe_id: 101, score: 0.9, reasoning: 'top' }]),
   });
   const res = await handle(
     authedRequest({ candidates: candidatesFixture, inventory: inventoryFixture }),
@@ -83,27 +81,24 @@ Deno.test('appends candidates Claude omitted with score=null', async () => {
   assertEquals(ranked[2].score, null);
 });
 
-Deno.test('empty candidates short-circuits without calling Claude', async () => {
-  let claudeCalls = 0;
+Deno.test('empty candidates short-circuits without calling the model', async () => {
+  let modelCalls = 0;
   const { deps } = makeDeps({
-    callClaude: () => {
-      claudeCalls++;
+    callModel: () => {
+      modelCalls++;
       return Promise.resolve([]);
     },
   });
-  const res = await handle(
-    authedRequest({ candidates: [], inventory: inventoryFixture }),
-    deps,
-  );
+  const res = await handle(authedRequest({ candidates: [], inventory: inventoryFixture }), deps);
   assertEquals(res.status, 200);
   const ranked = await res.json();
   assertEquals(ranked, []);
-  assertEquals(claudeCalls, 0);
+  assertEquals(modelCalls, 0);
 });
 
-Deno.test('malformed Claude output falls back to ingredient-coverage ordering', async () => {
+Deno.test('malformed model output falls back to ingredient-coverage ordering', async () => {
   const { deps, logged } = makeDeps({
-    callClaude: () => Promise.resolve({ error: 'malformed' as const }),
+    callModel: () => Promise.resolve({ error: 'malformed' as const }),
   });
   const res = await handle(
     authedRequest({ candidates: candidatesFixture, inventory: inventoryFixture }),
@@ -120,9 +115,9 @@ Deno.test('malformed Claude output falls back to ingredient-coverage ordering', 
   assertEquals(logged[0].fallback, true);
 });
 
-Deno.test('Claude transient/fatal returns 503 and records a fallback log', async () => {
+Deno.test('model transient/fatal returns 503 and records a fallback log', async () => {
   const { deps, logged } = makeDeps({
-    callClaude: () => Promise.resolve({ error: 'fatal' as const }),
+    callModel: () => Promise.resolve({ error: 'fatal' as const }),
   });
   const res = await handle(
     authedRequest({ candidates: candidatesFixture, inventory: inventoryFixture }),

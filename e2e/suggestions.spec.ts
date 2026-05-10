@@ -4,8 +4,8 @@ import { test, expect } from '@playwright/test';
  * Suggestions e2e — runs against `pnpm start` + local Supabase.
  *
  * Both Edge Functions must be served (`supabase functions serve`).
- * Spoonacular and Anthropic calls go through real Edge Functions; the
- * Anthropic key may be a fake one for this happy-path probe (the
+ * Spoonacular and OpenAI calls go through real Edge Functions; the
+ * OpenAI key may be a fake one for this happy-path probe (the
  * function will route to the malformed/fallback branch and the test
  * still passes).
  */
