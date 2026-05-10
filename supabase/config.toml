@@ -364,6 +364,15 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# Disable runtime-level JWT verification. The handlers validate the bearer
+# themselves via _shared/jwt.ts. Required while local edge-runtime predates
+# ES256/asymmetric-key support in gotrue (CLI < ~v2.98).
+[functions.recipes-by-ingredients]
+verify_jwt = false
+
+[functions.personalize-recipes]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 64327
